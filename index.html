@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>马娘互动小游戏</title>
+    <style>
+        /* 页面整体与动态背景设置 */
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background-color: #fce4ec;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            transition: background-image 0.5s ease-in-out;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* 对话框外观设计 */
+        .dialog-container {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(5px);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+            width: 450px;
+            max-width: 90%;
+            text-align: center;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .dialog-container::-webkit-scrollbar { width: 6px; }
+        .dialog-container::-webkit-scrollbar-thumb { background: #ffb6c1; border-radius: 3px; }
+
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.3s; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 表单与输入框样式 */
+        .form-group { margin-bottom: 15px; text-align: left; }
+        label.form-label { display: block; margin-bottom: 6px; font-weight: bold; color: #333; font-size: 14px;}
+        input[type="text"], select {
+            width: 100%; padding: 10px; box-sizing: border-box;
+            border: 1px solid #ccc; border-radius: 6px; font-size: 14px;
+        }
+        input[type="text"]:focus, select:focus { outline: none; border-color: #ff69b4; }
+
+        /* 新增：拖拽与本地文件上传样式 */
+        details { background: #fff0f5; padding: 10px; border-radius: 8px; margin-bottom: 15px; text-align: left; border: 1px solid #ffb6c1;}
+        summary { font-weight: bold; color: #d81b60; cursor: pointer; user-select: none; margin-bottom: 10px;}
+        
+        .bg-dropzone-container {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+        }
+        .bg-dropzone {
+            flex: 1; border: 2px dashed #ffb6c1; border-radius: 6px; padding: 10px;
+            text-align: center; background: #fff; color: #888; font-size: 12px;
+            cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden;
+            white-space: nowrap; text-overflow: ellipsis;
+        }
+        .bg-dropzone:hover, .bg-dropzone.dragover { background: #ffe4e1; color: #d81b60; border-color: #d81b60; }
+        .bg-dropzone input[type="file"] { display: none; }
+        .clear-btn {
+            background: #ff5252; color: white; border: none; border-radius: 4px;
+            padding: 8px 10px; cursor: pointer; font-size: 12px; font-weight: bold;
+        }
+        .clear-btn:hover { background: #d50000; }
+
+        /* 按钮通用样式 */
+        button {
+            padding: 10px 20px; border: none; border-radius: 6px;
+            cursor: pointer; font-size: 15px; font-weight: bold;
+            transition: all 0.2s; margin-top: 5px;
+        }
+        button:hover { opacity: 0.85; transform: translateY(-1px); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        button:active { transform: scale(0.98); }
+        
+        .btn-primary { background-color: #4CAF50; color: white; width: 100%; margin-top: 15px; }
+        .btn-secondary { background-color: #e0e0e0; color: #333; }
+        .btn-pink { background-color: #ff69b4; color: white; }
+        .btn-small { padding: 6px 12px; font-size: 12px; background-color: #64b5f6; color: white; }
+        .btn-action { background-color: #fff0f5; color: #d81b60; border: 1px solid #ffb6c1; margin: 4px; }
+
+        /* 剧情文本框及日志样式 */
+        .story-text {
+            font-size: 16px; line-height: 1.6; margin-bottom: 20px; text-align: left;
+            color: #444; background-color: #fdfafb; padding: 15px;
+            border-radius: 8px; border-left: 4px solid #ff69b4;
+        }
+        .highlight { font-weight: bold; color: #ff69b4; }
+
+        .button-group { display: flex; justify-content: space-between; gap: 10px; margin-top: 15px; }
+
+        /* 动作配置区样式 */
+        .action-item {
+            display: flex; gap: 8px; margin-bottom: 8px; padding: 10px; 
+            background: #f5f5f5; border-radius: 6px; border: 1px dashed #ccc;
+        }
+        .action-item input { flex: 1; padding: 8px; font-size: 13px; }
+        .remove-btn { background: #ff5252; color: white; padding: 8px; border-radius: 6px; font-weight: bold;}
+
+        /* 互动日志区样式 */
+        #interactionLog {
+            max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+        }
+        .log-entry { font-size: 14px; border-bottom: 1px dashed #eee; padding-bottom: 8px; }
+        .log-action { color: #555; }
+        .log-reaction { color: #d81b60; font-weight: bold; margin-top: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="dialog-container">
+    
+    <div id="page1" class="page active">
+        <h2>基本信息</h2>
+
+        <details>
+            <summary>自定义背景 (点击或拖拽本地图片)</summary>
+            
+            <div id="bgInputsContainer">
+                </div>
+            <div style="font-size: 12px; color: #888; margin-top: 5px; text-align: center;">
+                *提示：留空则显示默认粉色背景
+            </div>
+        </details>
+
+        <div class="form-group">
+            <label class="form-label">你喜欢的马娘是：</label>
+            <input type="text" id="umaName" placeholder="例如：特别周">
+        </div>
+        <div class="form-group">
+            <label class="form-label">你喜欢的服装是：</label>
+            <input type="text" id="outfit" placeholder="例如：决胜服">
+        </div>
+        <div class="form-group">
+            <label class="form-label">你喜欢的丝袜是：</label>
+            <select id="stockings" onchange="checkCustom()">
+                <option value="" disabled selected>请选择...</option>
+                <option value="白丝">白丝</option>
+                <option value="黑丝">黑丝</option>
+                <option value="渔网袜">渔网袜</option>
+                <option value="肉丝">肉丝</option>
+                <option value="光腿裸足">光腿裸足</option>
+                <option value="自定义">自定义</option>
+            </select>
+        </div>
+        <div class="form-group" id="customGroup" style="display: none;">
+            <label class="form-label">请输入自定义款式：</label>
+            <input type="text" id="customInput" placeholder="输入你喜欢的样式...">
+        </div>
+        <button class="btn-primary" onclick="goToPage('page2')">确定</button>
+    </div>
+
+    <div id="page2" class="page">
+        <h2>马娘闺房</h2>
+        <div class="story-text">
+            夜晚的卧室里，<span id="displayUma1" class="highlight"></span>正躺在床上，穿着<span id="displayOutfit" class="highlight"></span>展示着她的<span id="displayStockings" class="highlight"></span>。
+        </div>
+        <div class="button-group">
+            <button class="btn-secondary" onclick="goToPage('page1')">返回初始页面</button>
+            <button class="btn-pink" onclick="goToPage('page3')">更进一步</button>
+        </div>
+    </div>
+
+    <div id="page3" class="page">
+        <h2 style="font-size: 20px;">正等待着你做些什么...</h2>
+        <p style="font-size: 13px; color: #666; text-align: left;">在这里自定义你接下来的行为，以及她的反应：</p>
+        
+        <div id="actionContainer">
+            <div class="action-item">
+                <input type="text" class="act-name" placeholder="你的动作 (如: 摸头)" value="摸摸她的头">
+                <input type="text" class="act-reaction" placeholder="她的反应 (如: 甜甜地笑)" value="她舒服地眯起了眼睛，发出了可爱的鼻音。">
+                <button class="remove-btn" onclick="this.parentElement.remove()">X</button>
+            </div>
+        </div>
+        
+        <button class="btn-small" style="width: 100%; margin-bottom: 15px;" onclick="addActionPair()">+ 新增互动行为</button>
+
+        <div class="button-group">
+            <button class="btn-secondary" onclick="goToPage('page2')">返回上一步</button>
+            <button class="btn-primary" style="margin-top: 0;" onclick="prepareInteraction()">确定，上床</button>
+        </div>
+    </div>
+
+    <div id="page4" class="page">
+        <h2>床上</h2>
+        
+        <div class="story-text" id="interactionLog">
+            <div style="color: #999; font-size: 13px; text-align: center;">(点击下方按钮开始互动吧...)</div>
+        </div>
+
+        <div id="dynamicButtons" style="display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: 15px;">
+            </div>
+
+        <div class="button-group">
+            <button class="btn-secondary" onclick="goToPage('page3')">返回修改动作</button>
+            <button class="btn-pink" onclick="goToPage('page5')">最后冲刺</button>
+        </div>
+    </div>
+
+    <div id="page5" class="page">
+        <h2>结果</h2>
+        <div class="story-text" style="text-align: center; font-size: 18px;">
+            <span id="displayUma2" class="highlight"></span>剧烈地颤抖着，声音来到了最高潮。片刻后归于沉寂，<span id="displayUma3" class="highlight"></span>与你轻轻相拥，沉沉睡去。
+        </div>
+        <button class="btn-secondary" style="width: 100%;" onclick="goToPage('page1')">返回初始界面</button>
+    </div>
+
+</div>
+
+<script>
+    let globalUmaName = '马娘';
+    let currentPageId = 'page1';
+
+    // === 背景图片管理与拖拽逻辑 ===
+    const bgNames = {
+        Global: '全局背景',
+        Page1: '初始界面',
+        Page2: '马娘闺房',
+        Page3: '配置界面',
+        Page4: '床上互动',
+        Page5: '结果界面'
+    };
+    
+    // 储存读取出的 Base64 图片数据
+    const bgData = {
+        Global: '', Page1: '', Page2: '', Page3: '', Page4: '', Page5: ''
+    };
+
+    // 初始化渲染拖拽上传区域
+    function initBgUploaders() {
+        const container = document.getElementById('bgInputsContainer');
+        for (const [key, name] of Object.entries(bgNames)) {
+            const html = `
+                <div class="bg-dropzone-container">
+                    <label class="bg-dropzone" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, '${key}')">
+                        <span class="dz-text" id="text-${key}">${name}：点击或拖拽图片</span>
+                        <input type="file" id="file-${key}" accept="image/*" onchange="handleFile(this, '${key}')">
+                    </label>
+                    <button class="clear-btn" title="清除背景" onclick="clearBg('${key}')">X</button>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+        }
+    }
+
+    // 处理文件选择框的 Change 事件
+    function handleFile(input, key) {
+        const file = input.files[0];
+        if (file) readFile(file, key);
+    }
+
+    // 拖拽事件处理
+    function handleDragOver(e) {
+        e.preventDefault(); // 必须阻止默认行为才能触发 drop
+        e.currentTarget.classList.add('dragover');
+    }
+    function handleDragLeave(e) {
+        e.preventDefault();
+        e.currentTarget.classList.remove('dragover');
+    }
+    function handleDrop(e, key) {
+        e.preventDefault();
+        e.currentTarget.classList.remove('dragover');
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+            readFile(file, key);
+        }
+    }
+
+    // 使用 FileReader 读取本地文件为 Data URL
+    function readFile(file, key) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            bgData[key] = e.target.result;
+            // 更新显示文本提示用户已加载
+            document.getElementById(`text-${key}`).innerHTML = `<b>${bgNames[key]}</b>：已加载 ${file.name}`;
+            document.getElementById(`text-${key}`).style.color = '#d81b60';
+            updateBackground(); // 立即刷新当前页面的背景
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // 清除对应的背景设定
+    function clearBg(key) {
+        bgData[key] = '';
+        document.getElementById(`text-${key}`).innerHTML = `${bgNames[key]}：点击或拖拽图片`;
+        document.getElementById(`text-${key}`).style.color = '#888';
+        document.getElementById(`file-${key}`).value = ''; // 清空文件选择器
+        updateBackground();
+    }
+
+    // 刷新当前背景的显示
+    function updateBackground() {
+        const pageKey = 'Page' + currentPageId.replace('page', '');
+        // 优先使用当前页面的专属背景，没有则使用全局背景
+        const bgUrl = bgData[pageKey] || bgData['Global'];
+        
+        if (bgUrl) {
+            document.body.style.backgroundImage = `url('${bgUrl}')`;
+        } else {
+            document.body.style.backgroundImage = 'none';
+        }
+    }
+
+    // === 原有的剧情逻辑与表单操作 ===
+
+    function checkCustom() {
+        const select = document.getElementById('stockings');
+        const customGroup = document.getElementById('customGroup');
+        customGroup.style.display = (select.value === '自定义') ? 'block' : 'none';
+    }
+
+    function addActionPair() {
+        const container = document.getElementById('actionContainer');
+        const div = document.createElement('div');
+        div.className = 'action-item';
+        div.innerHTML = `
+            <input type="text" class="act-name" placeholder="你的动作">
+            <input type="text" class="act-reaction" placeholder="她的反应">
+            <button class="remove-btn" onclick="this.parentElement.remove()">X</button>
+        `;
+        container.appendChild(div);
+    }
+
+    function goToPage(targetPageId) {
+        if (targetPageId === 'page2') {
+            globalUmaName = document.getElementById('umaName').value || '马娘';
+            const outfit = document.getElementById('outfit').value || '睡衣';
+            const stockingsSelect = document.getElementById('stockings').value;
+            
+            let stockingsInfo = stockingsSelect;
+            if (stockingsSelect === '自定义') {
+                stockingsInfo = document.getElementById('customInput').value || '神秘装扮';
+            } else if (!stockingsSelect) {
+                stockingsInfo = '光腿裸足';
+            }
+
+            document.getElementById('displayUma1').innerText = globalUmaName;
+            document.getElementById('displayUma2').innerText = globalUmaName;
+            document.getElementById('displayUma3').innerText = globalUmaName;
+            document.getElementById('displayOutfit').innerText = outfit;
+            document.getElementById('displayStockings').innerText = stockingsInfo;
+        }
+
+        if (targetPageId === 'page1') {
+            document.getElementById('interactionLog').innerHTML = '<div style="color: #999; font-size: 13px; text-align: center;">(点击下方按钮开始互动吧...)</div>';
+        }
+
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(targetPageId).classList.add('active');
+
+        currentPageId = targetPageId; // 记录当前页面
+        updateBackground(); // 切换页面时应用对应的背景
+    }
+
+    function prepareInteraction() {
+        const btnContainer = document.getElementById('dynamicButtons');
+        btnContainer.innerHTML = ''; 
+
+        const actionItems = document.querySelectorAll('#actionContainer .action-item');
+        let hasAction = false;
+
+        actionItems.forEach(item => {
+            const actName = item.querySelector('.act-name').value.trim();
+            const actReaction = item.querySelector('.act-reaction').value.trim();
+            
+            if (actName && actReaction) {
+                hasAction = true;
+                const btn = document.createElement('button');
+                btn.className = 'btn-action';
+                btn.innerText = actName;
+                btn.onclick = () => logInteraction(actName, actReaction);
+                btnContainer.appendChild(btn);
+            }
+        });
+
+        if (!hasAction) {
+            alert("请至少完整填写一个动作和反应哦！");
+            return;
+        }
+
+        goToPage('page4');
+    }
+
+    function logInteraction(action, reaction) {
+        const logBox = document.getElementById('interactionLog');
+        
+        if (logBox.innerHTML.includes('点击下方按钮')) {
+            logBox.innerHTML = '';
+        }
+
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        
+        entry.innerHTML = `
+            <div class="log-action">你：${action}</div>
+            <div class="log-reaction">${globalUmaName}：${reaction}</div>
+        `;
+        
+        logBox.appendChild(entry);
+        logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    // 页面加载完毕时初始化拖拽控件
+    window.onload = () => {
+        initBgUploaders();
+        updateBackground();
+    };
+</script>
+</body>
+</html>
